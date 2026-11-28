@@ -172,6 +172,66 @@ public partial class FabLibraryViewModel : ViewModelBase
         newValue?.SetPreviewed(true);
     }
 
+    /// <summary>How many tiles are picked (Ctrl+click, Shift+click) to act on together. Only shown ones stay picked.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectionText))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedDownloadsCommand))]
+    public partial int SelectedCount { get; private set; }
+
+    public bool HasSelection => SelectedCount > 0;
+    public string SelectionText => Localized.Plural(nameof(Strings.SelectedCount_Other), SelectedCount);
+
+    /// <summary>Where a Shift+click range starts: the tile last Ctrl+clicked.</summary>
+    private FabItemViewModel? _anchor;
+
+    /// <summary>Ctrl+click picks or unpicks a tile; Shift+click picks the shown tiles from the last one to it (adding to the rest with Ctrl).</summary>
+    internal void Select(FabItemViewModel item, bool toggle, bool range)
+    {
+        int to = IndexOf(item), from = _anchor is null ? -1 : IndexOf(_anchor);
+        if (range && from >= 0 && to >= 0)
+        {
+            if (!toggle)
+                foreach (var shown in Items)
+                    shown.IsSelected = false;
+            for (int i = Math.Min(from, to); i <= Math.Max(from, to); i++)
+                Items[i].IsSelected = true;
+        }
+        else
+        {
+            item.IsSelected = !item.IsSelected;
+            _anchor = item;
+        }
+        SelectedCount = Items.Count(i => i.IsSelected);
+
+        int IndexOf(FabItemViewModel wanted)
+        {
+            for (int i = 0; i < Items.Count; i++)
+                if (Items[i] == wanted)
+                    return i;
+            return -1;
+        }
+    }
+
+    [RelayCommand]
+    private void SelectAll()
+    {
+        foreach (var item in Items)
+            item.IsSelected = true;
+        SelectedCount = Items.Count;
+    }
+
+    [RelayCommand]
+    private void ClearSelection()
+    {
+        foreach (var item in _all)
+            item.IsSelected = false;
+        _anchor = null;
+        SelectedCount = 0;
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void DeleteSelectedDownloads() => OpenDeleteDownload([.. Items.Where(i => i.IsSelected)]);
+
     /// <summary>How many downloads Download Shown would start.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DownloadShownText))]
@@ -620,7 +680,12 @@ public partial class FabLibraryViewModel : ViewModelBase
             });
         }
 
+        // The picked tiles stay picked across a reload, by product.
+        var picked = _all.Where(i => i.IsSelected).Select(i => i.Key).ToHashSet(StringComparer.Ordinal);
         _all = items.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var item in _all)
+            item.IsSelected = picked.Contains(item.Key);
+        _anchor = _anchor is null ? null : _all.FirstOrDefault(i => i.Key == _anchor.Key);
         UpdateBusy();
         // The items are new ones: the preview goes on with the one for the same product, and closes if that's gone.
         if (Preview is { } previewed)
@@ -715,6 +780,12 @@ public partial class FabLibraryViewModel : ViewModelBase
         }).ToList();
         BuildRows();
         DownloadShownCount = ShownDownloads().Count;
+
+        // Nothing the filters hide stays picked, so nothing unseen is acted on.
+        var visible = Items.ToHashSet();
+        foreach (var item in _all)
+            item.IsSelected &= visible.Contains(item);
+        SelectedCount = Items.Count(i => i.IsSelected);
 
         int downloaded = _all.Count(i => i.IsDownloaded);
         UpdateCount = _all.Count(i => i.HasUpdate && !i.IsHidden);
@@ -1105,6 +1176,47 @@ public partial class FabLibraryViewModel : ViewModelBase
         var artifact = Artifact(item, version);
         var source = await FabWorkflow.FetchAsync(Owner.Services.API, artifact, cancellationToken);
         return await FabWorkflow.DownloadToVaultAsync(source, artifact, Owner.Settings.ResolveVaultCache().Path, Owner.CreateInstaller(), status, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asks, then deletes the items' downloads: their Vault Cache copies (every engine version) and their files in the
+    /// Cosmos folder. Items with none, or that an operation works on, are left out.
+    /// </summary>
+    internal void OpenDeleteDownload(IReadOnlyList<FabItemViewModel> items)
+    {
+        var chosen = items.Where(i => i.IsDownloaded && !i.IsBusy).ToList();
+        if (chosen.Count == 0)
+        {
+            if (items.Count > 1)
+                Owner.Notice = Strings.NoDownloadsSelected;
+            return;
+        }
+        // Found by scanning the Vault Cache and Cosmos folders, so they're inside them.
+        var files = chosen.Select(i => i.CosmosFile?.Path).OfType<string>().ToList();
+        var folders = chosen.SelectMany(i => i.Versions).Where(v => v.IsDownloaded).Select(v => v.Vault!.Directory)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        string title = chosen.Count == 1 ? Localized.Format(Strings.ConfirmDeleteDownloadTitle, chosen[0].Title)
+            : Localized.Plural(nameof(Strings.ConfirmDeleteDownloadsTitle_Other), chosen.Count);
+        Owner.Dialog = new ConfirmViewModel(Owner, title, Strings.ConfirmDeleteDownloadMessage, Strings.Delete, async () =>
+            {
+                try
+                {
+                    await Task.Run(() =>
+                    {
+                        foreach (string file in files)
+                            File.Delete(file);
+                        foreach (string folder in folders)
+                            InstallCleaner.DeleteFolder(folder);
+                    });
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Owner.Notice = Localized.Format(Strings.DeleteDownloadFailed, ex.Message);
+                }
+                if (items.Count > 1)
+                    ClearSelection(); // the selection was what to delete
+                await LoadAsync(includeLibrary: false);
+            });
     }
 
     internal void OpenUpdate(FabItemViewModel item)

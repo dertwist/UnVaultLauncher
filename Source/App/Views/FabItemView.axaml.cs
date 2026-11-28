@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
@@ -19,10 +20,17 @@ public partial class FabItemView : UserControl
     {
         InitializeComponent();
         // A click on the tile opens the item's preview; one on its buttons is theirs (the ⋯ menu has Details for the keyboard).
+        // With Ctrl or Shift it selects instead, to act on several tiles at once.
         Tapped += (_, e) =>
         {
-            if ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is null)
-                (DataContext as FabItemViewModel)?.ShowPreviewCommand.Execute(null);
+            if ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null || DataContext is not FabItemViewModel item)
+                return;
+            var keys = e.KeyModifiers;
+            bool toggle = keys.HasFlag(KeyModifiers.Control) || keys.HasFlag(KeyModifiers.Meta), range = keys.HasFlag(KeyModifiers.Shift);
+            if (toggle || range)
+                item.SelectCommand.Execute((toggle, range));
+            else
+                item.ShowPreviewCommand.Execute(null);
         };
     }
 

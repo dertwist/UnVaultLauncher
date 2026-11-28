@@ -100,10 +100,13 @@ public sealed class CosmosClient(HttpClient http)
     public async Task<List<CosmosItem>> GetInventoryAsync(string token, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
         var items = new List<CosmosItem>();
+        // A product owned twice, or met again on a later page, is one item: one tile, one download.
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int page = 1, last = 1; page <= last; page++)
         {
             var read = await GetAsync($"{CosmosEndpoints.API}/inventory?page={page}", token, cancellationToken);
-            items.AddRange((read.Data ?? []).OfType<CosmosItem>().Where(i => i.ID.Length > 0 && !string.Equals(i.Type, "bundle", StringComparison.OrdinalIgnoreCase)));
+            items.AddRange((read.Data ?? []).OfType<CosmosItem>().Where(i => i.ID.Length > 0 && !string.Equals(i.Type, "bundle", StringComparison.OrdinalIgnoreCase)
+                && seen.Add(i.Slug.Length > 0 ? i.Slug : "id:" + i.ID)));
             progress?.Report(items.Count);
             last = Math.Min(read.Meta?.LastPage ?? page, MaxPages);
         }

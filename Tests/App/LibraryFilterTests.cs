@@ -97,6 +97,49 @@ public sealed class LibraryFilterTests : IDisposable
         Assert.Equal(["Norway Maple", "Greybox Tools", "Hillside Village"], Titles(fab)); // one not read from Fab comes last
     }
 
+    /// <summary>Ctrl+click picks tiles one by one, Shift+click a run of them; what a filter hides is let go; the picked downloads go together.</summary>
+    [AvaloniaFact]
+    public async Task Selected_tiles_downloads_are_deleted_together()
+    {
+        var fab = Fab();
+        string vault = fab.Owner.Settings.VaultCacheDirectory!;
+        VaultEntry Downloaded(string artifact, string title)
+        {
+            var entry = new VaultEntry { ArtifactID = artifact, Title = title, Directory = Path.Combine(vault, artifact) };
+            Directory.CreateDirectory(entry.DataDirectory);
+            File.WriteAllText(Path.Combine(entry.DataDirectory, "a.uasset"), "x");
+            VaultCache.WriteEntry(entry, [1]);
+            return entry;
+        }
+        var maple = Downloaded("Norway Maple_UE_5.6", "Norway Maple");
+        var village = Downloaded("Hillside Village_UE_5.5", "Hillside Village");
+        fab.SetItems(Library(), [maple, village], []);
+        Assert.Equal(["Hillside Village", "Greybox Tools", "Norway Maple"], Titles(fab));
+
+        fab.Select(fab.Items[0], toggle: true, range: false);
+        fab.Select(fab.Items[2], toggle: false, range: true);
+        Assert.Equal(3, fab.SelectedCount);
+        fab.Select(fab.Items[1], toggle: true, range: false); // Greybox, not downloaded, let go again
+        Assert.Equal(2, fab.SelectedCount);
+
+        fab.SellerOption = "Quixel"; // only Norway Maple shows: Hillside Village is let go
+        Assert.Equal(1, fab.SelectedCount);
+        fab.SellerOption = "All Sellers";
+        Assert.False(fab.Items[0].IsSelected);
+        fab.Select(fab.Items[0], toggle: true, range: false);
+
+        fab.DeleteSelectedDownloadsCommand.Execute(null);
+        var confirm = Assert.IsType<ConfirmViewModel>(fab.Owner.Dialog);
+        Assert.Equal("Delete the downloads of 2 items?", confirm.Title);
+        confirm.ConfirmCommand.Execute(null);
+        for (int i = 0; i < 100 && (Directory.Exists(maple.Directory) || Directory.Exists(village.Directory) || fab.SelectedCount > 0); i++)
+            await Task.Delay(50);
+
+        Assert.False(Directory.Exists(maple.Directory));
+        Assert.False(Directory.Exists(village.Directory));
+        Assert.Equal(0, fab.SelectedCount);
+    }
+
     /// <summary>Downloads the library doesn't list have no place in its order: they come after it, by title, newest or oldest first.</summary>
     [AvaloniaFact]
     public void Vault_Cache_copies_not_in_the_library_come_last()

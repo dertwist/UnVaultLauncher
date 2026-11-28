@@ -6,6 +6,10 @@
              x:Class="UnVault.App.Views.FabLibraryView"
              x:DataType="vm:FabLibraryViewModel">
 
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding ClearSelectionCommand}" />
+    </UserControl.KeyBindings>
+
     <!-- Header and grid share the page width with the Engines tab; the grid scrolls with its scroll bar at the window edge -->
     <Grid RowDefinitions="Auto,Auto,*">
 
@@ -70,6 +74,17 @@
             </Border>
             <Border Classes="banner warning" IsVisible="{Binding HasError}">
                 <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+            </Border>
+            <!-- What can be done with the tiles picked with Ctrl or Shift+click -->
+            <Border Classes="banner" IsVisible="{Binding HasSelection}" ToolTip.Tip="{x:Static s:Strings.SelectionTip}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                        <Button Content="{x:Static s:Strings.SelectAll}" Command="{Binding SelectAllCommand}" />
+                        <Button Content="{x:Static s:Strings.ClearSelection}" Command="{Binding ClearSelectionCommand}" />
+                        <Button Content="{x:Static s:Strings.DeleteDownloadsEllipsis}" Classes="accent" Command="{Binding DeleteSelectedDownloadsCommand}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding SelectionText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                </DockPanel>
             </Border>
         </StackPanel>
 

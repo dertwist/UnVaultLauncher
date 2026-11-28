@@ -25,11 +25,16 @@
         <Style Selector="Border.card.previewed">
             <Setter Property="BorderBrush" Value="{StaticResource AccentTextBrush}" />
         </Style>
+        <!-- Picked with Ctrl or Shift+click: a thicker outline, so it reads apart from the previewed one -->
+        <Style Selector="Border.card.selected">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentTextBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
     </UserControl.Styles>
 
     <!-- A fixed size, set by its row (FabRowView); only the gaps between tiles follow the window. A click anywhere but on
          its buttons opens the item's preview beside the grid (see the code-behind). -->
-    <Border Classes="card" Classes.previewed="{Binding IsPreviewed}" Padding="0" Cursor="Hand">
+    <Border Classes="card" Classes.previewed="{Binding IsPreviewed}" Classes.selected="{Binding IsSelected}" Padding="0" Cursor="Hand">
         <Grid RowDefinitions="Auto,*,Auto">
 
             <!-- Picture, 16:9, left clear; the type shows in its place until it loads (or when there's none). Dimmed on an
@@ -89,6 +94,7 @@
                             <MenuItem Header="{Binding FavoriteText}" Command="{Binding ToggleFavoriteCommand}" />
                             <MenuItem Header="{Binding HiddenText}" Command="{Binding ToggleHiddenCommand}" />
                             <MenuItem Header="{x:Static s:Strings.RemoveFromEngine}" Command="{Binding RemoveCommand}" IsVisible="{Binding ShowsRemove}" IsEnabled="{Binding IsInstalled}" />
+                            <MenuItem Header="{x:Static s:Strings.DeleteDownloadEllipsis}" Command="{Binding DeleteDownloadCommand}" IsEnabled="{Binding IsDownloaded}" />
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>

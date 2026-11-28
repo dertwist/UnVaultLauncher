@@ -531,7 +531,7 @@ public partial class FabItemViewModel : ViewModelBase
     /// <summary>An operation is working on this item's files; nothing else may start on them until it ends.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle), nameof(ShowsInstalledMark), nameof(ShowsDownloadedMark))]
-    [NotifyCanExecuteChangedFor(nameof(DownloadCommand), nameof(RemoveCommand), nameof(InstallToProjectCommand), nameof(CreateProjectCommand), nameof(DownloadCosmosCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DownloadCommand), nameof(RemoveCommand), nameof(DeleteDownloadCommand), nameof(InstallToProjectCommand), nameof(CreateProjectCommand), nameof(DownloadCosmosCommand))]
     public partial bool IsBusy { get; set; }
 
     public bool IsIdle => !IsBusy;
@@ -644,6 +644,15 @@ public partial class FabItemViewModel : ViewModelBase
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private void Remove() => _owner.OpenRemove(this);
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private void DeleteDownload() => _owner.OpenDeleteDownload([this]);
+
+    /// <summary>Picked with Ctrl or Shift+click, to act on with others (see <see cref="FabLibraryViewModel.Select"/>).</summary>
+    [ObservableProperty] public partial bool IsSelected { get; set; }
+
+    [RelayCommand]
+    private void Select((bool Toggle, bool Range) how) => _owner.Select(this, how.Toggle, how.Range);
 
     /// <summary>Plugins only: into a project's Plugins folder rather than an engine.</summary>
     public bool ShowsInstallToProject => Kind == FabItemKind.Plugin;

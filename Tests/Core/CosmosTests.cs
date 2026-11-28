@@ -12,7 +12,7 @@ public sealed class CosmosTests : IDisposable
     public void Dispose() => File.Delete(_tokenPath);
 
     [Fact]
-    public async Task Reads_the_inventory_page_by_page_under_its_own_name_and_leaves_bundles_out()
+    public async Task Reads_the_inventory_page_by_page_under_its_own_name_and_leaves_bundles_and_repeats_out()
     {
         var requests = new List<HttpRequestMessage>();
         var http = new HttpClient(new FakeCosmos(request =>
@@ -26,7 +26,13 @@ public sealed class CosmosTests : IDisposable
                       null ],
                     "meta": { "current_page": 1, "last_page": 2 } }
                   """
-                : """{ "data": [ { "id": "a2", "title": "Victorian Street", "slug": "victorian-street", "type": "environment" } ], "meta": { "last_page": 2 } }""");
+                : """
+                  { "data": [
+                      { "id": "a2", "title": "Victorian Street", "slug": "victorian-street", "type": "environment" },
+                      { "id": "a1", "title": "1950s Businessman", "slug": "1950s-businessman", "type": "asset" },
+                      { "id": "a3", "title": "1950s Businessman", "slug": "1950s-businessman", "type": "asset" } ],
+                    "meta": { "last_page": 2 } }
+                  """);
         }));
         http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "UELauncher/11.0.1 Windows"); // as the app's client has it, for Epic
         var read = new List<int>();

@@ -1594,6 +1594,49 @@
     <value>Deletes it from {0}. Projects that use the plugin won't find it any more.</value>
     <comment>{0}: the engine, e.g. "Unreal Engine 5.7.4".</comment>
   </data>
+  <data name="DeleteDownloadEllipsis" xml:space="preserve">
+    <value>Delete Download…</value>
+  </data>
+  <data name="ConfirmDeleteDownloadTitle" xml:space="preserve">
+    <value>Delete the download of {0}?</value>
+    <comment>{0}: a Library item.</comment>
+  </data>
+  <data name="ConfirmDeleteDownloadMessage" xml:space="preserve">
+    <value>Deletes its downloaded files from the disk (the Vault Cache or the Cosmos folder). Engines and projects it went into keep their copies; it can be downloaded again.</value>
+  </data>
+  <data name="ConfirmDeleteDownloadsTitle_One" xml:space="preserve">
+    <value>Delete the downloads of {0:N0} item?</value>
+    <comment>{0}: how many picked items have downloads.</comment>
+  </data>
+  <data name="ConfirmDeleteDownloadsTitle_Other" xml:space="preserve">
+    <value>Delete the downloads of {0:N0} items?</value>
+  </data>
+  <data name="NoDownloadsSelected" xml:space="preserve">
+    <value>None of the selected items has a download to delete.</value>
+  </data>
+  <data name="SelectedCount_One" xml:space="preserve">
+    <value>{0:N0} selected</value>
+    <comment>{0}: how many Library tiles are picked.</comment>
+  </data>
+  <data name="SelectedCount_Other" xml:space="preserve">
+    <value>{0:N0} selected</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Select All</value>
+  </data>
+  <data name="ClearSelection" xml:space="preserve">
+    <value>Clear Selection</value>
+  </data>
+  <data name="DeleteDownloadsEllipsis" xml:space="preserve">
+    <value>Delete Downloads…</value>
+  </data>
+  <data name="SelectionTip" xml:space="preserve">
+    <value>Ctrl+click a tile to select it, Shift+click to select a range.</value>
+  </data>
+  <data name="DeleteDownloadFailed" xml:space="preserve">
+    <value>Couldn't delete the download: {0}</value>
+    <comment>{0}: why, from the system.</comment>
+  </data>
   <data name="Removing" xml:space="preserve">
     <value>Removing…</value>
   </data>
