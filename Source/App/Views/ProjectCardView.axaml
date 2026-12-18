@@ -44,6 +44,7 @@
                         <MenuFlyout Opening="OnMoreOpening">
                             <MenuItem Header="{x:Static s:Strings.Categories}" />
                             <Separator />
+                            <MenuItem Header="{x:Static s:Strings.SwitchEngineVersion}" Command="{Binding SwitchEngineCommand}" />
                             <MenuItem Header="{x:Static s:Strings.ShowInFolder}" Command="{Binding ShowInFolderCommand}" />
                         </MenuFlyout>
                     </Button.Flyout>

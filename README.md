@@ -3,7 +3,7 @@
 A streamlined and lightweight launcher for installing and managing Unreal Engine, your projects, and Fab assets and plugins.
 
 - **Engines**: install, update, modify, verify and repair. Untick platforms, debug symbols or templates to save disk space.
-- **Projects**: open and sort them into your own categories.
+- **Projects**: open projects, switch engine versions and sort projects into your own categories.
 - **Library**: install plugins into engines or projects (with optional recompilation), add asset packs to projects and create projects. Filter by category, seller, listing type and engine, sort, mark favorites, preview an item, and download everything shown at once.
 - **Cosmos** (optional): sign in to Leartes' Cosmos store to see what you own there beside your Fab library, add it to projects or create projects from it.
 - **Downloads**: pause, resume and retry, with a history.
@@ -22,6 +22,14 @@ A streamlined and lightweight launcher for installing and managing Unreal Engine
 ## Download
 
 Get `UnVaultLauncher.exe` from [Releases](https://github.com/skxdoom/UnVaultLauncher/releases/latest). It's a single file with nothing to install, for 64-bit Windows 10 or 11.
+
+## Opening Unreal projects
+
+Keep the launcher where you want it, then enable **Settings → System → Add UnVault to File Explorer for .uproject files** and save. Right-click a project, choose **Open with → Choose another app**, select **UnVault Launcher** and choose **Always**. You can also browse directly to the launcher executable.
+
+UnVault opens the project's saved editor, including registered source builds. If that editor is missing, **Open Once** lets you pick another without changing the saved version in UnVault.
+
+To change the saved version, use **Projects → ⋯ → Switch Engine Version** or right-click the file in Explorer and choose **Switch Engine Version (UnVault)**. On Windows 11, check **Show more options**. This updates only the engine association in the project file. Back up your work before opening it in another engine. C++ projects may need their project files regenerated and code rebuilt.
 
 ## Building
 

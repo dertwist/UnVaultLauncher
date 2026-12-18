@@ -579,6 +579,15 @@
   <data name="SectionProjectFolders" xml:space="preserve">
     <value>PROJECT FOLDERS</value>
   </data>
+  <data name="ExplorerIntegration" xml:space="preserve">
+    <value>Add UnVault to File Explorer for .uproject files</value>
+  </data>
+  <data name="ExplorerHint" xml:space="preserve">
+    <value>Adds Open with and Switch Engine Version for your Windows account. After saving, right-click a .uproject file and choose Open with to set UnVault as the default.</value>
+  </data>
+  <data name="ExplorerFailed" xml:space="preserve">
+    <value>Couldn't access File Explorer settings. {0}</value>
+  </data>
   <data name="SectionSystem" xml:space="preserve">
     <value>SYSTEM</value>
   </data>
@@ -1757,6 +1766,39 @@
   <data name="Open" xml:space="preserve">
     <value>Open</value>
     <comment>Opens a project in its engine's editor.</comment>
+  </data>
+  <data name="SwitchEngineVersion" xml:space="preserve">
+    <value>Switch Engine Version</value>
+  </data>
+  <data name="SwitchVersion" xml:space="preserve">
+    <value>Switch Version</value>
+  </data>
+  <data name="SwitchVersionHint" xml:space="preserve">
+    <value>This changes the engine saved in the .uproject file. Back up your project before opening it in another version. C++ projects may need to be rebuilt.</value>
+  </data>
+  <data name="OpenProjectOnce" xml:space="preserve">
+    <value>Open Project With</value>
+  </data>
+  <data name="OpenOnce" xml:space="preserve">
+    <value>Open Once</value>
+  </data>
+  <data name="OpenOnceHint" xml:space="preserve">
+    <value>UnVault couldn't open the project with its saved engine. Choose an editor for this launch. UnVault will leave the .uproject file unchanged.</value>
+  </data>
+  <data name="CurrentEngine" xml:space="preserve">
+    <value>Current engine: {0}</value>
+  </data>
+  <data name="ChooseEditor" xml:space="preserve">
+    <value>Choose an installed editor</value>
+  </data>
+  <data name="CannotReadProject" xml:space="preserve">
+    <value>Couldn't read the project. Check that the file exists and contains valid JSON.</value>
+  </data>
+  <data name="NoProjectEditors" xml:space="preserve">
+    <value>No Unreal Editor found. Check the engine install folder in UnVault Settings or install an engine first.</value>
+  </data>
+  <data name="SwitchVersionFailed" xml:space="preserve">
+    <value>Couldn't switch engine version. {0}</value>
   </data>
   <data name="ProjectEngine" xml:space="preserve">
     <value>UE {0}</value>

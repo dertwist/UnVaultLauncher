@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using UnVault.Core.Util;
 
 namespace UnVault.Core.Projects;
 
@@ -78,6 +80,8 @@ public static partial class ProjectLocator
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(projectFile),
                 new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return null;
             string association = doc.RootElement.TryGetProperty("EngineAssociation", out var value) && value.ValueKind == JsonValueKind.String
                 ? value.GetString() ?? ""
                 : "";
@@ -87,6 +91,49 @@ public static partial class ProjectLocator
         {
             return null;
         }
+    }
+
+    /// <summary>Change only the top-level association, keeping comments, formatting and plugin data intact.</summary>
+    public static void SwitchEngine(UnrealProject project, string association)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(association);
+        if (!string.Equals(Path.GetExtension(project.ProjectFile), ".uproject", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Expected a .uproject file.");
+
+        byte[] file = File.ReadAllBytes(project.ProjectFile);
+        int bom = file.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
+        var reader = new Utf8JsonReader(file.AsSpan(bom), new JsonReaderOptions
+        {
+            AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip
+        });
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            throw new JsonException("Expected a project object.");
+
+        int start = bom + (int)reader.BytesConsumed, end = start;
+        string? previous = null;
+        bool hasFields = false;
+        while (reader.Read())
+        {
+            if (reader.CurrentDepth != 1 || reader.TokenType != JsonTokenType.PropertyName)
+                continue;
+            hasFields = true;
+            if (!reader.ValueTextEquals("EngineAssociation"u8))
+                continue;
+            if (previous is not null || !reader.Read() || reader.TokenType != JsonTokenType.String)
+                throw new JsonException("Invalid or duplicate EngineAssociation.");
+            previous = reader.GetString();
+            start = bom + (int)reader.TokenStartIndex;
+            end = bom + (int)reader.BytesConsumed;
+        }
+        if ((previous ?? "") != project.EngineAssociation)
+            throw new IOException("The engine association changed. Reopen the selector and try again.");
+        if (previous == association)
+            return;
+
+        string value = JsonSerializer.Serialize(association);
+        if (previous is null)
+            value = $"\"EngineAssociation\": {value}" + (hasFields ? "," : "");
+        AtomicFile.WriteAllBytes(project.ProjectFile, [.. file.AsSpan(0, start), .. Encoding.UTF8.GetBytes(value), .. file.AsSpan(end)]);
     }
 
     /// <summary>

@@ -108,6 +108,156 @@ public sealed class ProjectsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void Switching_updates_the_project_and_card_without_launching_an_editor()
+    {
+        var project = Project("Old Town", "5.2", DateTime.UtcNow);
+        var (owner, projects) = WithCategories(project);
+        var source = new CustomEngine("{12345678-ABCD-ABCD-ABCD-0123456789AB}", Engine("Source"), "5.5");
+        projects.SetProjects([project], SourceBuilds(source));
+        owner.SetEngines([new LocalEngine("UE_5.6", Engine("UE_5.6"), "", 1, LocalInstallKind.UnVault)], []);
+        var started = new List<ProcessStartInfo>();
+        projects.StartProcess = started.Add;
+        var card = Assert.Single(projects.Items);
+        Assert.False(card.CanOpen);
+        card.SwitchEngineCommand.Execute(null);
+        var selector = Assert.IsType<ProjectSelectorViewModel>(owner.Dialog);
+        Assert.False(selector.ConfirmCommand.CanExecute(null));
+        var window = ScreenshotTests.Show(owner);
+        Dispatcher.UIThread.RunJobs();
+        var view = Assert.Single(window.GetVisualDescendants().OfType<ProjectSelectorView>());
+        var box = Assert.Single(view.GetVisualDescendants().OfType<ComboBox>());
+        box.SelectedIndex = 1;
+        Assert.Equal(source.ID, selector.Selected?.Association);
+        ScreenshotTests.Save(window, "switch-engine.png");
+        selector.CancelCommand.Execute(null);
+        Assert.Equal("5.2", ProjectLocator.Read(project.ProjectFile)?.EngineAssociation);
+
+        card.SwitchEngineCommand.Execute(null);
+        selector = Assert.IsType<ProjectSelectorViewModel>(owner.Dialog);
+        selector.Selected = selector.Engines[1];
+        selector.ConfirmCommand.Execute(null);
+        Assert.Null(owner.Dialog);
+        Assert.Equal(source.ID, ProjectLocator.Read(project.ProjectFile)?.EngineAssociation);
+        Assert.Equal("Source build 5.5", card.EngineText);
+        Assert.True(card.CanOpen);
+        Assert.Equal(project.LastOpened, card.Project.LastOpened);
+        Assert.Empty(started);
+        card.SwitchEngineCommand.Execute(null);
+        selector = Assert.IsType<ProjectSelectorViewModel>(owner.Dialog);
+        Assert.False(selector.ConfirmCommand.CanExecute(null));
+        selector.Selected = selector.Engines[0];
+        selector.ConfirmCommand.Execute(null);
+        Assert.Equal("5.6", ProjectLocator.Read(project.ProjectFile)?.EngineAssociation);
+        Assert.Equal("UE 5.6", card.EngineText);
+        window.Close();
+    }
+
+    [Fact]
+    public void Explorer_opens_the_associated_editor_or_asks_for_a_one_time_choice()
+    {
+        var project = Project("My Project", "5.6");
+        string file = project.ProjectFile;
+        Assert.Equal((file, false), Program.ProjectRequest([file]));
+        Assert.Equal((file, true), Program.ProjectRequest(["--switch-version", file]));
+        Assert.Null(Program.ProjectRequest([]));
+        Assert.Null(Program.ProjectRequest(["--switch-version", "other.json"]));
+        Assert.Null(Program.ProjectRequest(["--unknown", file]));
+
+        var engine = new LocalEngine("UE_5.6", Engine("UE_5.6"), "", 1, LocalInstallKind.UnVault);
+        var started = new List<ProcessStartInfo>();
+        var selector = new ProjectSelectorViewModel(file, false) { StartProcess = started.Add };
+        Assert.True(selector.Prepare([engine], SourceBuilds()));
+        Assert.Equal(file, Assert.Single(Assert.Single(started).ArgumentList));
+        started.Clear();
+        selector = new ProjectSelectorViewModel(file, false) { StartProcess = started.Add };
+        Assert.False(selector.Prepare([engine with { Directory = _dir }, engine with { AppName = "UE_5.7" }], SourceBuilds()));
+        Assert.Empty(started);
+        selector.Selected = Assert.Single(selector.Engines);
+        selector.ConfirmCommand.Execute(null);
+        Assert.Single(started);
+        Assert.Equal("5.6", ProjectLocator.Read(file)?.EngineAssociation);
+    }
+
+    [Fact]
+    public void Explorer_switch_never_launches_and_reports_unreadable_projects_and_missing_editors()
+    {
+        var project = Project("Town", "5.6");
+        var engine = new LocalEngine("UE_5.6", Engine("UE_5.6"), "", 1, LocalInstallKind.UnVault);
+        var selector = new ProjectSelectorViewModel(project.ProjectFile, true) { StartProcess = _ => Assert.Fail("Unexpected launch") };
+        Assert.False(selector.Prepare([engine], SourceBuilds()));
+        Assert.Equal("5.6", selector.Selected?.Association);
+        Assert.False(selector.ConfirmCommand.CanExecute(null));
+
+        selector = new ProjectSelectorViewModel(project.ProjectFile, false);
+        Assert.False(selector.Prepare([], SourceBuilds()));
+        Assert.Equal(Strings.NoProjectEditors, selector.Error);
+        File.WriteAllText(project.ProjectFile, "[]");
+        selector = new ProjectSelectorViewModel(project.ProjectFile, true);
+        Assert.False(selector.Prepare([engine], SourceBuilds()));
+        Assert.Equal(Strings.CannotReadProject, selector.Error);
+        Assert.Empty(selector.Engines);
+        Assert.Equal("[]", File.ReadAllText(project.ProjectFile));
+    }
+
+    [Fact]
+    public void Explorer_registration_quotes_both_paths_and_leaves_the_default_alone()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        string key = $@"Software\UnVaultTests-{Guid.NewGuid():N}";
+        const string exe = @"C:\Program Files\UnVault Launcher.exe";
+        try
+        {
+            using var classes = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(key);
+            using var extension = classes.CreateSubKey(".uproject");
+            extension.SetValue("", "Unreal.Project");
+            ProjectFileAssociation.SetEnabled(classes, exe, true);
+            using var open = classes.OpenSubKey(@"UnVaultLauncher.Project\shell\open\command");
+            using var change = classes.OpenSubKey(@"SystemFileAssociations\.uproject\shell\UnVaultSwitchVersion\command");
+            using var handlers = extension.OpenSubKey("OpenWithProgids");
+            Assert.Equal($"\"{exe}\" \"%1\"", open?.GetValue(""));
+            Assert.Equal($"\"{exe}\" --switch-version \"%1\"", change?.GetValue(""));
+            Assert.Equal("", handlers?.GetValue("UnVaultLauncher.Project"));
+            Assert.Equal("Unreal.Project", extension.GetValue(""));
+            ProjectFileAssociation.SetEnabled(classes, exe, false);
+            Assert.Null(handlers?.GetValue("UnVaultLauncher.Project"));
+            Assert.Null(classes.OpenSubKey("UnVaultLauncher.Project"));
+            Assert.Null(classes.OpenSubKey(@"SystemFileAssociations\.uproject\shell\UnVaultSwitchVersion"));
+            Assert.Equal("Unreal.Project", extension.GetValue(""));
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(key, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void Switching_preserves_other_fields_comments_and_the_BOM_and_rejects_conflicting_edits()
+    {
+        var project = Project("Sample", "5.4");
+        const string original = """
+            {
+                // keep this
+                "Nested": { "EngineAssociation": "5.3" },
+                "EngineAssociation" : "5.4",
+            }
+            """;
+        File.WriteAllText(project.ProjectFile, original, System.Text.Encoding.UTF8);
+        ProjectLocator.SwitchEngine(project, "5.6");
+        Assert.Equal(original.Replace("5.4", "5.6"), File.ReadAllText(project.ProjectFile));
+        Assert.True(File.ReadAllBytes(project.ProjectFile).AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble));
+        Assert.Throws<IOException>(() => ProjectLocator.SwitchEngine(project, "5.7"));
+        Assert.Equal("5.6", ProjectLocator.Read(project.ProjectFile)?.EngineAssociation);
+        File.WriteAllText(project.ProjectFile, """{"FileVersion":3}""");
+        ProjectLocator.SwitchEngine(project with { EngineAssociation = "" }, "5.7");
+        Assert.Equal("5.7", ProjectLocator.Read(project.ProjectFile)?.EngineAssociation);
+        const string truncated = """{"EngineAssociation":"5.4","Plugins":[""";
+        File.WriteAllText(project.ProjectFile, truncated);
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => ProjectLocator.SwitchEngine(project, "5.6"));
+        Assert.Equal(truncated, File.ReadAllText(project.ProjectFile));
+    }
+
+    [AvaloniaFact]
     public void The_search_finds_projects_by_name_engine_or_folder()
     {
         var projects = ScreenshotTests.SampleMainViewModel().Projects;
@@ -294,7 +444,7 @@ public sealed class ProjectsTests : IDisposable
         var more = view.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "⋯");
         var menu = Assert.IsType<MenuFlyout>(more.Flyout);
         view.OnMoreOpening(menu, EventArgs.Empty);
-        Assert.Equal(["Categories", "Show in Folder"], menu.Items.OfType<MenuItem>().Select(i => i.Header as string));
+        Assert.Equal(["Categories", "Switch Engine Version", "Show in Folder"], menu.Items.OfType<MenuItem>().Select(i => i.Header as string));
         var categories = menu.Items.OfType<MenuItem>().First().Items;
         Assert.Equal(
             [("Demos", false), ("My__Plugins", true), ("New Category…", false)], // _ doubled, or it'd mark an access key and vanish

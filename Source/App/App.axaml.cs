@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -19,7 +20,21 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime shell && Program.Selector is { } selector)
+        {
+            var picker = new Window
+            {
+                Title = "UnVault Launcher",
+                Content = new ProjectSelectorView { DataContext = selector },
+                SizeToContent = SizeToContent.WidthAndHeight,
+                CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen
+            };
+            DarkTitleBar.Apply(picker);
+            selector.Close = picker.Close;
+            shell.MainWindow = picker;
+        }
+        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var viewModel = new MainViewModel(new AppServices());
             var window = new MainWindow { DataContext = viewModel };

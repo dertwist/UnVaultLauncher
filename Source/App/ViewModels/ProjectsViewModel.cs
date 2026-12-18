@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -105,14 +104,8 @@ public partial class ProjectsViewModel(MainViewModel owner) : ViewModelBase
     internal void EnginesChanged()
     {
         foreach (var card in _all)
-            card.EngineDirectory = EngineFor(card.Project);
+            card.EngineDirectory = ProjectSelectorViewModel.EngineFor(card.Project, Owner.LocalEngines, _customEngines);
     }
-
-    /// <summary>The folder of the engine a project names: an installed version (UE_5.6), or a registered source build.</summary>
-    internal string? EngineFor(UnrealProject project) =>
-        project.EngineAppName is { } app
-            ? Owner.LocalEngines.FirstOrDefault(e => e.Exists && string.Equals(e.AppName, app, StringComparison.OrdinalIgnoreCase))?.Directory
-            : SourceBuildFor(project)?.Directory;
 
     internal CustomEngine? SourceBuildFor(UnrealProject project) => CustomEngines.Find(_customEngines, project.EngineAssociation);
 
@@ -291,25 +284,27 @@ public partial class ProjectsViewModel(MainViewModel owner) : ViewModelBase
         }
     }
 
-    /// <summary>Opens the project in the editor of the engine it's for.</summary>
-    internal void Open(ProjectCardViewModel card)
+    internal void SelectEngine(ProjectCardViewModel card, bool switchVersion)
     {
-        if (card.EngineDirectory is not { } engine)
-            return;
-        if (MainViewModel.EditorIn(engine) is not { } editor)
+        var selector = new ProjectSelectorViewModel(card.Project.ProjectFile, switchVersion) { StartProcess = StartProcess };
+        void UpdateCard()
         {
-            Owner.Notice = Localized.Format(Strings.NoEditorFound, engine);
-            return;
+            if (selector.Project is not { } project || project.EngineAssociation == card.Project.EngineAssociation)
+                return;
+            card.Project = project with { LastOpened = card.Project.LastOpened };
+            card.EngineDirectory = ProjectSelectorViewModel.EngineFor(card.Project, Owner.LocalEngines, _customEngines);
+            Filter();
         }
-        var start = new ProcessStartInfo(editor) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(editor) };
-        start.ArgumentList.Add(card.Project.ProjectFile);
-        try
+        if (selector.Prepare(Owner.LocalEngines, _customEngines))
+            UpdateCard();
+        else
         {
-            StartProcess(start);
-        }
-        catch (Win32Exception ex)
-        {
-            Owner.Notice = Localized.Format(Strings.CouldNotOpenProject, card.Name, ex.Message);
+            selector.Close = () =>
+            {
+                Owner.Close(selector);
+                UpdateCard();
+            };
+            Owner.Dialog = selector;
         }
     }
 

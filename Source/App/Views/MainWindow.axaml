@@ -297,6 +297,9 @@
                         <DataTemplate DataType="vm:CategoryNameViewModel">
                             <views:CategoryNameView />
                         </DataTemplate>
+                        <DataTemplate DataType="vm:ProjectSelectorViewModel">
+                            <views:ProjectSelectorView />
+                        </DataTemplate>
                         <DataTemplate DataType="vm:PictureViewerViewModel">
                             <views:PictureViewerView />
                         </DataTemplate>

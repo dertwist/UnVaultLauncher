@@ -10,7 +10,9 @@ namespace UnVault.App.ViewModels;
 /// <summary>One project on the Projects tab: the editor's picture of it, the engine it's for, and opening it there.</summary>
 public partial class ProjectCardViewModel(ProjectsViewModel owner, UnrealProject project) : ViewModelBase
 {
-    public UnrealProject Project { get; } = project;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EngineText), nameof(DetailsText), nameof(IsEngineMissing), nameof(OpenTip))]
+    public partial UnrealProject Project { get; internal set; } = project;
 
     public string Name => Project.Name;
     public string Directory => Project.Directory;
@@ -65,7 +67,10 @@ public partial class ProjectCardViewModel(ProjectsViewModel owner, UnrealProject
         || Directory.Contains(search, StringComparison.OrdinalIgnoreCase);
 
     [RelayCommand(CanExecute = nameof(CanOpen))]
-    private void Open() => owner.Open(this);
+    private void Open() => owner.SelectEngine(this, switchVersion: false);
+
+    [RelayCommand]
+    private void SwitchEngine() => owner.SelectEngine(this, switchVersion: true);
 
     [RelayCommand]
     private void ShowInFolder() => owner.ShowInFolder(this);

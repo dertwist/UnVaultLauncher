@@ -102,6 +102,10 @@
                     <CheckBox Content="{x:Static s:Strings.CloseToTray}" IsChecked="{Binding CloseToTray}" Margin="0,12,0,0" />
                     <TextBlock Text="{x:Static s:Strings.CloseToTrayHint}"
                                Classes="muted small" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <StackPanel IsVisible="{Binding IsWindows}" Margin="0,12,0,0">
+                        <CheckBox Content="{x:Static s:Strings.ExplorerIntegration}" IsChecked="{Binding ExplorerEnabled}" />
+                        <TextBlock Text="{x:Static s:Strings.ExplorerHint}" Classes="muted small" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
 
                     <Border Classes="banner warning" Margin="0,16,0,0" IsVisible="{Binding HasError}">
                         <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />

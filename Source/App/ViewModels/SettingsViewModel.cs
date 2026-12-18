@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using UnVault.App.Services;
 using UnVault.Core;
 using UnVault.Core.EGL;
 using UnVault.Core.Epic;
@@ -84,6 +85,17 @@ public partial class SettingsViewModel : ViewModelBase
         });
         CheckForUpdates = current.CheckForUpdates;
         CloseToTray = current.CloseToTray;
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                ExplorerEnabled = _explorerRegistered = ProjectFileAssociation.IsRegistered();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                Error = Localized.Format(Strings.ExplorerFailed, ex.Message);
+            }
+        }
         UpdateVaultSummary();
     }
 
@@ -111,6 +123,9 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] public partial string ManifestCacheUsed { get; set; } = "";
     [ObservableProperty] public partial bool CheckForUpdates { get; set; }
     [ObservableProperty] public partial bool CloseToTray { get; set; }
+    private bool _explorerRegistered;
+    public bool IsWindows => OperatingSystem.IsWindows();
+    [ObservableProperty] public partial bool ExplorerEnabled { get; set; }
     [ObservableProperty] public partial string VaultSummary { get; set; } = "";
 
     [ObservableProperty]
@@ -226,6 +241,20 @@ public partial class SettingsViewModel : ViewModelBase
             if (folder is not null && !Path.IsPathFullyQualified(folder))
             {
                 Error = Localized.Format(Strings.NotFullPath, folder);
+                return;
+            }
+        }
+
+        if (OperatingSystem.IsWindows() && ExplorerEnabled != _explorerRegistered)
+        {
+            try
+            {
+                ProjectFileAssociation.SetEnabled(ExplorerEnabled);
+                _explorerRegistered = ExplorerEnabled;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                Error = Localized.Format(Strings.ExplorerFailed, ex.Message);
                 return;
             }
         }
